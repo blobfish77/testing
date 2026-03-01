@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Flow Planner</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Task Flow Planner</h1>
+      <p>Drag tasks into order, connect dependencies, and place them on a calendar.</p>
+      <button id="toggle-calendar" type="button">Open calendar view</button>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>Add a task</h2>
+        <form id="task-form">
+          <label>
+            Task name
+            <input id="task-title" name="title" required maxlength="100" />
+          </label>
+
+          <label>
+            Details
+            <textarea id="task-notes" name="notes" rows="3" maxlength="300"></textarea>
+          </label>
+
+          <div class="form-grid">
+            <label>
+              Priority
+              <select id="task-priority" name="priority">
+                <option value="High">High</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </label>
+
+            <label>
+              Estimate (minutes)
+              <input id="task-duration" name="duration" type="number" min="5" step="5" value="30" required />
+            </label>
+
+            <label>
+              Schedule date
+              <input id="task-date" name="date" type="date" required />
+            </label>
+          </div>
+
+          <button type="submit">Add task</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          <h2>Execution canvas</h2>
+          <p>Drag tasks anywhere. Click a task to view details and create order lines.</p>
+        </div>
+        <div class="board-wrap">
+          <svg id="link-layer" class="link-layer" aria-hidden="true"></svg>
+          <div id="task-board" class="task-board"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="detail-panel">
+        <div class="panel-title">
+          <h2>Task details</h2>
+          <p>Pick a task from the canvas.</p>
+        </div>
+        <div id="task-detail" class="detail empty">No task selected.</div>
+      </section>
+    </main>
+
+    <section id="calendar-panel" class="calendar-panel hidden">
+      <div class="calendar-header">
+        <h2>Calendar view</h2>
+        <div class="calendar-controls">
+          <button id="prev-month" type="button">◀</button>
+          <p id="calendar-month" class="calendar-month-label"></p>
+          <button id="next-month" type="button">▶</button>
+          <button id="close-calendar" type="button">Close</button>
+        </div>
+      </div>
+      <div id="calendar-grid" class="calendar-grid"></div>
+    </section>
+
+    <template id="task-node-template">
+      <article class="task-node" draggable="false">
+        <p class="task-node-title"></p>
+        <p class="task-node-meta"></p>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
