@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Flow Planner</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Task Flow Planner</h1>
+      <p>Plan what to do next, then drop tasks onto your calendar.</p>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>Add a task</h2>
+        <form id="task-form">
+          <label>
+            Task name
+            <input id="task-title" name="title" required maxlength="100" />
+          </label>
+
+          <label>
+            Details
+            <textarea id="task-notes" name="notes" rows="3" maxlength="300"></textarea>
+          </label>
+
+          <div class="form-grid">
+            <label>
+              Priority
+              <select id="task-priority" name="priority">
+                <option value="High">High</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </label>
+
+            <label>
+              Estimate (minutes)
+              <input id="task-duration" name="duration" type="number" min="5" step="5" value="30" required />
+            </label>
+
+            <label>
+              Schedule date
+              <input id="task-date" name="date" type="date" required />
+            </label>
+          </div>
+
+          <button type="submit">Add task to plan</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          <h2>Execution order</h2>
+          <p>Use arrows to choose what to do first.</p>
+        </div>
+        <ol id="task-list" class="task-list"></ol>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          <h2>Calendar view</h2>
+          <p>Tasks grouped by date.</p>
+        </div>
+        <div id="calendar-list" class="calendar-list"></div>
+      </section>
+    </main>
+
+    <template id="task-template">
+      <li class="task-item">
+        <div>
+          <h3 class="task-name"></h3>
+          <p class="task-meta"></p>
+          <p class="task-notes"></p>
+        </div>
+        <div class="actions">
+          <button class="move-up" type="button" title="Move up">↑</button>
+          <button class="move-down" type="button" title="Move down">↓</button>
+          <button class="delete" type="button" title="Delete">✕</button>
+        </div>
+      </li>
+    </template>
+
+    <template id="calendar-day-template">
+      <article class="calendar-day">
+        <h3 class="calendar-date"></h3>
+        <ul class="calendar-tasks"></ul>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
