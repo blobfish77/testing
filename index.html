@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Flow Planner</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Task Flow Planner</h1>
+      <p>Plan tasks visually, connect order dependencies, and place them on a calendar.</p>
+    </header>
+
+    <main>
+      <section class="panel add-task-panel">
+        <h2>Add a task</h2>
+        <form id="task-form">
+          <label>
+            Task name
+            <input id="task-title" name="title" required maxlength="100" />
+          </label>
+
+          <label>
+            Details
+            <textarea id="task-notes" name="notes" rows="3" maxlength="400"></textarea>
+          </label>
+
+          <div class="form-grid">
+            <label>
+              Priority
+              <select id="task-priority" name="priority">
+                <option value="High">High</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </label>
+
+            <label>
+              Estimate (minutes)
+              <input id="task-duration" name="duration" type="number" min="5" step="5" value="30" required />
+            </label>
+
+            <label>
+              Schedule date
+              <input id="task-date" name="date" type="date" required />
+            </label>
+          </div>
+
+          <button type="submit">Add task to board</button>
+        </form>
+      </section>
+
+      <section class="panel workspace-panel">
+        <div class="panel-row">
+          <div>
+            <h2>Execution Workspace</h2>
+            <p>Drag cards around. Click one card then another to draw dependency lines.</p>
+          </div>
+          <div class="controls">
+            <button id="clear-lines" type="button">Clear Lines</button>
+            <button id="open-calendar" type="button">Open Calendar</button>
+          </div>
+        </div>
+
+        <div id="workspace" class="workspace" aria-label="Task execution workspace">
+          <svg id="line-layer" class="line-layer" aria-hidden="true"></svg>
+          <p id="workspace-empty" class="empty">No tasks yet. Add one to start planning.</p>
+        </div>
+      </section>
+
+      <section class="panel details-panel">
+        <h2>Task Details</h2>
+        <div id="details-content" class="details-content empty">Click a task card in the workspace to view details.</div>
+      </section>
+    </main>
+
+    <dialog id="calendar-dialog" class="calendar-dialog">
+      <div class="panel-row">
+        <h2>Calendar View</h2>
+        <button id="close-calendar" type="button">Close</button>
+      </div>
+      <div class="month-controls">
+        <button id="prev-month" type="button">←</button>
+        <h3 id="month-label"></h3>
+        <button id="next-month" type="button">→</button>
+      </div>
+      <div id="calendar-grid" class="calendar-grid"></div>
+    </dialog>
+
+    <template id="task-card-template">
+      <article class="task-card" tabindex="0">
+        <h3 class="task-name"></h3>
+        <p class="task-meta"></p>
+        <button class="delete" type="button" title="Delete task">Delete</button>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
