@@ -1,134 +1,250 @@
-const form = document.getElementById('task-form');
-const taskList = document.getElementById('task-list');
-const calendarList = document.getElementById('calendar-list');
-const taskTemplate = document.getElementById('task-template');
-const calendarDayTemplate = document.getElementById('calendar-day-template');
+const runButton = document.getElementById('run-check');
+const downloadCsvButton = document.getElementById('download-csv');
+const downloadJsonButton = document.getElementById('download-json');
+const includeContentCheckbox = document.getElementById('include-content');
+const input = document.getElementById('subdomain-input');
+const status = document.getElementById('status');
+const resultsBody = document.getElementById('results-body');
 
-const storageKey = 'task-flow-planner-items-v1';
-let tasks = loadTasks();
+const categoryPatterns = {
+  adult: ['porn', 'xxx', 'sex', 'nsfw', 'hentai', 'escort', 'camgirl', 'onlyfans'],
+  gambling: ['casino', 'bet', 'sportsbook', 'poker', 'lottery', 'roulette'],
+  weapons: ['gun', 'ammo', 'firearm', 'weapon', 'tactical'],
+  drugs: ['weed', 'cannabis', 'drug', 'vape', 'kratom', 'psychedelic'],
+  proxy_vpn: ['proxy', 'vpn', 'unblock', 'bypass', 'tunnel', 'hidemy', 'croxy'],
+  games: ['game', 'games', 'roblox', 'minecraft', 'fortnite', 'poki', 'coolmath'],
+  social_media: ['discord', 'snapchat', 'tiktok', 'instagram', 'reddit', 'twitter', 'x.com'],
+  streaming: ['netflix', 'hulu', 'disney', 'twitch', 'stream', 'anime'],
+};
 
-setDefaultDate();
-render();
+const categoryWeights = {
+  adult: 70,
+  gambling: 50,
+  weapons: 35,
+  drugs: 35,
+  proxy_vpn: 65,
+  games: 20,
+  social_media: 15,
+  streaming: 15,
+};
 
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const formData = new FormData(form);
+let latestResults = [];
 
-  tasks.push({
-    id: crypto.randomUUID(),
-    title: String(formData.get('title')).trim(),
-    notes: String(formData.get('notes')).trim(),
-    priority: String(formData.get('priority')),
-    duration: Number(formData.get('duration')),
-    date: String(formData.get('date')),
-  });
+runButton.addEventListener('click', async () => {
+  const hosts = parseHosts(input.value);
+  if (hosts.length === 0) {
+    setStatus('Enter at least one subdomain.', true);
+    return;
+  }
 
-  saveTasks();
-  form.reset();
-  setDefaultDate();
-  render();
+  runButton.disabled = true;
+  downloadCsvButton.disabled = true;
+  downloadJsonButton.disabled = true;
+  setStatus(`Checking ${hosts.length} subdomain(s)...`, false);
+
+  const includeContent = includeContentCheckbox.checked;
+  const results = [];
+
+  for (let index = 0; index < hosts.length; index += 1) {
+    const host = hosts[index];
+    setStatus(`Checking ${index + 1}/${hosts.length}: ${host}`, false);
+    // eslint-disable-next-line no-await-in-loop
+    const result = await analyzeHost(host, includeContent);
+    results.push(result);
+  }
+
+  latestResults = results;
+  renderResults(results);
+  runButton.disabled = false;
+  downloadCsvButton.disabled = false;
+  downloadJsonButton.disabled = false;
+  setStatus(`Done. ${results.length} subdomain(s) analyzed.`, false);
 });
 
-function render() {
-  renderTaskList();
-  renderCalendar();
-}
+downloadCsvButton.addEventListener('click', () => {
+  const rows = [
+    ['subdomain', 'risk', 'score', 'resolved', 'reasons'],
+    ...latestResults.map((item) => [
+      item.subdomain,
+      item.risk,
+      item.score,
+      String(item.resolved),
+      item.reasons.join(' | '),
+    ]),
+  ];
 
-function renderTaskList() {
-  taskList.innerHTML = '';
+  const csv = rows
+    .map((row) =>
+      row
+        .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
+        .join(',')
+    )
+    .join('\n');
 
-  if (tasks.length === 0) {
-    taskList.innerHTML = '<p class="empty">No tasks yet. Add one above.</p>';
-    return;
-  }
+  downloadFile(csv, 'goguardian-risk-report.csv', 'text/csv;charset=utf-8;');
+});
 
-  tasks.forEach((task, index) => {
-    const node = taskTemplate.content.firstElementChild.cloneNode(true);
-    node.querySelector('.task-name').textContent = task.title;
-    node.querySelector('.task-meta').textContent = `${task.priority} priority • ${task.duration} min • ${formatDate(task.date)}`;
-    node.querySelector('.task-notes').textContent = task.notes || 'No details provided.';
+downloadJsonButton.addEventListener('click', () => {
+  downloadFile(JSON.stringify(latestResults, null, 2), 'goguardian-risk-report.json', 'application/json');
+});
 
-    node.querySelector('.move-up').disabled = index === 0;
-    node.querySelector('.move-down').disabled = index === tasks.length - 1;
+function parseHosts(text) {
+  const seen = new Set();
 
-    node.querySelector('.move-up').addEventListener('click', () => moveTask(index, index - 1));
-    node.querySelector('.move-down').addEventListener('click', () => moveTask(index, index + 1));
-    node.querySelector('.delete').addEventListener('click', () => deleteTask(task.id));
-
-    taskList.append(node);
-  });
-}
-
-function renderCalendar() {
-  calendarList.innerHTML = '';
-
-  if (tasks.length === 0) {
-    calendarList.innerHTML = '<p class="empty">Your calendar is empty.</p>';
-    return;
-  }
-
-  const grouped = tasks.reduce((acc, task) => {
-    if (!acc[task.date]) acc[task.date] = [];
-    acc[task.date].push(task);
-    return acc;
-  }, {});
-
-  Object.keys(grouped)
-    .sort((a, b) => a.localeCompare(b))
-    .forEach((date) => {
-      const node = calendarDayTemplate.content.firstElementChild.cloneNode(true);
-      node.querySelector('.calendar-date').textContent = formatDate(date);
-
-      const tasksListNode = node.querySelector('.calendar-tasks');
-      grouped[date].forEach((task) => {
-        const item = document.createElement('li');
-        item.textContent = `${task.title} (${task.duration} min, ${task.priority})`;
-        tasksListNode.append(item);
-      });
-
-      calendarList.append(node);
+  return text
+    .split('\n')
+    .map((line) => normalizeHost(line))
+    .filter((host) => {
+      if (!host || seen.has(host)) return false;
+      seen.add(host);
+      return true;
     });
 }
 
-function moveTask(from, to) {
-  const [moved] = tasks.splice(from, 1);
-  tasks.splice(to, 0, moved);
-  saveTasks();
-  render();
-}
+function normalizeHost(value) {
+  const raw = value.trim();
+  if (!raw) return '';
 
-function deleteTask(id) {
-  tasks = tasks.filter((task) => task.id !== id);
-  saveTasks();
-  render();
-}
-
-function setDefaultDate() {
-  const dateInput = document.getElementById('task-date');
-  dateInput.value = new Date().toISOString().split('T')[0];
-}
-
-function saveTasks() {
-  localStorage.setItem(storageKey, JSON.stringify(tasks));
-}
-
-function loadTasks() {
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((task) => task && task.id && task.title && task.date);
+    const withScheme = raw.includes('://') ? raw : `https://${raw}`;
+    const parsed = new URL(withScheme);
+    return (parsed.hostname || '').replace(/^\.+|\.+$/g, '').toLowerCase();
   } catch {
-    return [];
+    return '';
   }
 }
 
-function formatDate(date) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+async function analyzeHost(host, includeContent) {
+  const reasons = [];
+  let score = 0;
+
+  const domainSignals = scoreText(host);
+  score += domainSignals.score;
+  reasons.push(...domainSignals.reasons.map((reason) => `domain: ${reason}`));
+
+  let resolved = false;
+  if (includeContent) {
+    const content = await fetchPageText(host);
+    if (content) {
+      resolved = true;
+      const contentSignals = scoreText(content);
+      score += Math.floor(contentSignals.score * 0.6);
+      reasons.push(...contentSignals.reasons.map((reason) => `content: ${reason}`));
+    } else {
+      reasons.push('content: not fetched or blocked by browser/CORS');
+    }
+  }
+
+  if (!reasons.length) {
+    reasons.push('no matching risk indicators');
+  }
+
+  return {
+    subdomain: host,
+    risk: labelRisk(score),
+    score: Math.min(score, 100),
+    resolved,
+    reasons,
+  };
+}
+
+function scoreText(text) {
+  let score = 0;
+  const reasons = [];
+  const lower = text.toLowerCase();
+
+  Object.entries(categoryPatterns).forEach(([category, patterns]) => {
+    const hits = patterns.filter((pattern) => lower.includes(pattern.toLowerCase()));
+    if (!hits.length) return;
+
+    score += categoryWeights[category];
+    reasons.push(`${category}: matched ${hits.slice(0, 3).join(', ')}`);
   });
+
+  return { score, reasons };
+}
+
+function labelRisk(score) {
+  if (score >= 70) return 'high_likely_blocked';
+  if (score >= 35) return 'medium_possible_block';
+  return 'low_unlikely_blocked';
+}
+
+async function fetchPageText(host) {
+  const urls = [`https://${host}`, `http://${host}`];
+
+  for (const url of urls) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await fetch(url, { mode: 'cors' });
+      if (!response.ok) continue;
+
+      // eslint-disable-next-line no-await-in-loop
+      const html = (await response.text()).slice(0, 80000);
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const metaMatch = html.match(/<meta\s+name=["']description["']\s+content=["'](.*?)["']/i);
+      const extracted = `${titleMatch?.[1] || ''} ${metaMatch?.[1] || ''}`.trim();
+      if (extracted) return extracted.toLowerCase();
+      return '';
+    } catch {
+      // try next URL
+    }
+  }
+
+  return '';
+}
+
+function renderResults(results) {
+  if (!results.length) {
+    resultsBody.innerHTML = '<tr><td colspan="5" class="empty">No results yet.</td></tr>';
+    return;
+  }
+
+  resultsBody.innerHTML = '';
+
+  results.forEach((result) => {
+    const row = document.createElement('tr');
+
+    row.innerHTML = `
+      <td>${escapeHtml(result.subdomain)}</td>
+      <td><span class="pill ${riskClass(result.risk)}">${escapeHtml(result.risk)}</span></td>
+      <td>${result.score}</td>
+      <td>${result.resolved ? 'yes' : 'no'}</td>
+      <td>${escapeHtml(result.reasons.join(' | '))}</td>
+    `;
+
+    resultsBody.append(row);
+  });
+}
+
+function riskClass(risk) {
+  if (risk === 'high_likely_blocked') return 'high';
+  if (risk === 'medium_possible_block') return 'medium';
+  return 'low';
+}
+
+function setStatus(message, isError) {
+  status.textContent = message;
+  status.classList.toggle('error', isError);
+}
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
 }
